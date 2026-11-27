@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Rust + Wasm Particle Sandbox</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0d1117;
+      overflow: hidden;
+      color: #fff;
+      font-family: sans-serif;
+      touch-action: none; /* Prevents mobile pull-to-refresh and scrolling */
+    }
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      background: rgba(13, 17, 23, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      pointer-events: none; /* Lets touches pass straight through to the canvas */
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">Click or touch &amp; hold to attract | <span id="fps">0</span> FPS</div>
+  <canvas id="canvas"></canvas>
+
+  <script type="module">
+    import init, { Universe } from './pkg/wasm_particles.js';
+
+    async function run() {
+      const wasm = await init();
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const COUNT = 10000;
+      const universe = new Universe(canvas.width, canvas.height, COUNT);
+
+      let pointerX = 0, pointerY = 0, attract = false;
+
+      // Unified Pointer Events: works for mouse, touch, and stylus
+      canvas.addEventListener('pointerdown', e => {
+        attract = true;
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+      });
+
+      const stopAttract = () => { attract = false; };
+      canvas.addEventListener('pointerup', stopAttract);
+      canvas.addEventListener('pointercancel', stopAttract);
+
+      let lastTime = performance.now();
+      const fpsEl = document.getElementById('fps');
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        fpsEl.textContent = Math.round(1 / dt);
+
+        universe.tick(dt, 400.0, pointerX, pointerY, attract);
+
+        const particles = new Float32Array(wasm.memory.buffer, universe.data_ptr(), COUNT * 4);
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.25)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#58a6ff';
+        for (let i = 0; i < COUNT * 4; i += 4) {
+          ctx.fillRect(particles[i], particles[i + 1], 2, 2);
+        }
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+    run();
+  </script>
+</body>
+</html>
+

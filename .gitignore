@@ -1,0 +1,25 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Cargo lockfile (optional for library crates)
+Cargo.lock
+
+# WebAssembly & wasm-pack output
+/pkg/
+*.wasm
+
+# Python local server / cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
